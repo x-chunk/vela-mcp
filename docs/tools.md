@@ -2,14 +2,14 @@
 
 Based on [Vela API v1](https://docs.xchunk.org/vela/docs/api-reference.html), [visibility](https://docs.xchunk.org/vela/docs/visibility.html), [signed links](https://docs.xchunk.org/vela/docs/signed-links.html), [trash](https://docs.xchunk.org/vela/docs/trash.html), and [directory policies](https://docs.xchunk.org/vela/docs/directories.html). MCP exposes business operations rather than HTTP methods. Text/attachment creation applies metadata in the same conditional upload and explicitly defaults to private. HTTP transfer preparation delegates raw byte exchange to the client's computing environment.
 
-There are 31 configurable tools. The standard stdio set registers 22; HTTP registers 24 with transfers enabled. Only `search_files` was added for discovery; browsing and reading remain separate existing tools. All tools below support both transports except `download_file` (stdio only) and the three HTTP transfer tools. `upload_file` and an enabled `replace_file` accept inline bytes over HTTP, but local paths remain unavailable. Scope in the table is the minimum upstream Vela key authority, not a distinct OAuth scope; HTTP tokens use `vela` and inherit the entered key's actual rights/prefix.
+There are 33 configurable tools. The standard stdio set registers 23; HTTP registers 25 with transfers enabled. Only `search_files` was added for discovery; browsing and reading remain separate existing tools. All tools below support both transports except `download_file` (stdio only) and the three HTTP transfer tools. `upload_file` and an enabled `replace_file` accept inline bytes over HTTP, but local paths remain unavailable. Scope in the table is the minimum upstream Vela key authority, not a distinct OAuth scope; HTTP tokens use `vela` and inherit the entered key's actual rights/prefix.
 
 Inputs use JSON Schema with unknown fields rejected. Results include both `structuredContent` and a JSON text representation in `content`. API failures set `isError=true` and expose `error.code`, `message`, `status`, and, where available, `request_id`, `details`, and recovery guidance. Schema errors are also tool failures handled by the SDK. Unknown/disabled tools produce protocol errors. Use tools actually present in discovery: a disabled transfer or search tool is not an available recovery route.
 
 | Tool | Default | Key | Workflow and main arguments |
 | --- | --- | --- | --- |
 | `server_info` | on | ro | Diagnose effective scope/prefix, compatibility, or limits when needed; no required preflight |
-| `list_directory` | on | ro | `prefix`, `recursive=false`, `visibility[]`, `limit=50`, `cursor`, `response_format=concise/detailed`; returns `objects`, `dirs`, `next_cursor` |
+| `list_directory` | on | ro | `prefix`, `recursive=false`, `visibility[]`, `tags[]`, `kind=file/symlink?`, `broken=false`, `target?`, `limit=50`, `cursor`, `response_format=concise/detailed`; returns `objects`, `dirs`, `next_cursor` |
 | `search_files` | on | ro | `query`, `prefix?`, `visibility[]`, `limit=20`, `cursor`; metadata matches in `files`, `scanned`, `complete`, `next_cursor` |
 | `get_file_metadata` | on | ro | `path`; all metadata and `revision` |
 | `read_file` | on | ro | `path`, `encoding=auto/utf-8/base64`, `max_bytes`, `response_format=concise/detailed`; content, revision and preview status |
@@ -21,9 +21,11 @@ Inputs use JSON Schema with unknown fields rejected. Results include both `struc
 | `set_file_visibility` | on | rw | `path`, `visibility`, `expected_revision?`; private/unlisted/public |
 | `move_file` | on | rw | `from`, `to`; move/rename without overwriting |
 | `move_directory` | on | rw | `from`, `to` directory prefixes; atomic move of a subtree and its policies |
+| `create_symlink` | on | rw | `source`, `path`, `metadata`; link a new path to an existing file without overwriting; private by default |
+| `link_directory` | **off** | rw | `source`, `path` directory prefixes, `metadata`; link every file under a directory in one transaction |
 | `trash_file` | on | rw | `path`, `expected_revision?`; recoverable deletion of one file |
 | `trash_directory` | **off** | rw | `path` directory prefix; recoverable bulk deletion; root is forbidden |
-| `list_trash` | on | rw | `prefix?`, `path?`, `limit`, `cursor`; discover original paths, IDs, and purge deadlines |
+| `list_trash` | on | rw | `prefix?`, `path?`, `tags[]`, `limit`, `cursor`; discover original paths, IDs, and purge deadlines |
 | `restore_file` | on | rw | `trash_id`, `original_path`, `to_path?`; restore the same object ID without overwriting |
 | `create_share_link` | on | rw | `path`, `ttl?` **or** `expires_at?`, `note?`; temporary signed URL |
 | `list_share_links` | on | rw | `path?`, `include_expired=false`, `include_revoked=false`, `limit`, `offset`; links and `next_offset` |
@@ -46,7 +48,7 @@ Inputs use JSON Schema with unknown fields rejected. Results include both `struc
 
 For a known text path, call `read_file` directly. To browse a directory, use `list_directory`; to locate a file by its name or metadata, use `search_files`. Neither needs an initial `server_info` or metadata call. `get_file_metadata` is useful when metadata itself is the task.
 
-`list_directory` defaults to `response_format="concise"`. Its `objects` contain `path`, `size`, `content_type`, `visibility`, and `revision`, plus nonempty `title` and `tags`. IDs, hashes, descriptions, timestamps, and URLs are omitted. `dirs`, `prefix`, and `next_cursor` retain their usual meaning. `response_format="detailed"` restores complete Vela objects.
+`list_directory` defaults to `response_format="concise"`. Its `objects` contain `path`, `size`, `content_type`, `visibility`, and `revision`, plus nonempty `title` and `tags`. Symlinks also carry `kind`, `effective_visibility` and `target` (`path`, `state`). IDs, hashes, descriptions, timestamps, and URLs are omitted. `dirs`, `prefix`, and `next_cursor` retain their usual meaning. `response_format="detailed"` restores complete Vela objects.
 
 `search_files` accepts a literal case-insensitive substring of 1–256 characters, matched against path, title, description, and individual tags. It recursively scans metadata under the authorized prefix; it does not download or search file contents. Results are compact records in path order. Defaults are 20 matches, maximum 100. Each invocation scans at most five REST pages/500 objects; sparse matches can therefore require more backend requests than browsing. Narrow the prefix when possible.
 
@@ -118,6 +120,8 @@ A patch expiry accepts only an RFC3339 timestamp or null. `content_type:null` re
 `public` files appear in the index and are downloadable without a key. `unlisted` files are hidden from listings but downloadable by anyone with the URL. `private` requires a key or signed link. `hidden`, `noindex`, and `index=off` control presentation/crawlers and do not replace private visibility.
 
 Signed links are bound to object IDs and survive moves. `create_share_link` returns a URL, expiry, and link ID; TTL above the server maximum fails. A signed URL is an access credential: it is returned to the user but never written to MCP diagnostic logs. Revocation is immediate. Revoking a link to a trashed file without a current path is supported only for an unrestricted identity in this server, preventing opaque IDs from bypassing local prefix policy.
+
+Symlinks (Vela v0.8.0+) refer to a file by its ID, so they survive the file's renames, moves and overwrites, and serve its current content. Trashing the file breaks them until it is restored; `trash_file` and purges report `symlinks_affected`. Effective visibility is the stricter of the symlink's own and its target's, and private while broken. Writing content to a symlink path fails with `is_symlink`. `create_symlink` and `link_directory` never overwrite and default new symlinks to private; other omitted metadata is copied from the file. A `tags` filter entry is one group of comma- or space-separated tags that must all match; groups are OR-ed.
 
 Trash has separate IDs. `restore_file` and `purge_trash_entry` verify the ID against an accessible `original_path`; obtain both from `list_trash`. Restore preserves the object ID and clears a past expiry. Restore and move never overwrite existing objects. Vela controls retention, typically 14 days; `purge_at` is authoritative.
 

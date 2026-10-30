@@ -203,7 +203,7 @@ The MCP JSON request limit defaults to 50 MiB. HTTP tool results have a separate
 
 ### Retrieval tool defaults and upgrades
 
-There are 31 configurable tools, with 22 enabled by default in stdio and 24 in HTTP with transfers. `search_files` is the only additional tool; disable it with `search_files=false` in the existing `[tools]` section if unwanted. New names omitted from the configuration inherit their defaults. Check `-list-tools` after changing switches and reconnect clients so discovery reflects the new inventory. Recovery must use tools that remain available; enabling a tool never expands a Vela key's scope.
+There are 33 configurable tools, with 23 enabled by default in stdio and 25 in HTTP with transfers. `search_files` is the only additional tool; disable it with `search_files=false` in the existing `[tools]` section if unwanted. New names omitted from the configuration inherit their defaults. Check `-list-tools` after changing switches and reconnect clients so discovery reflects the new inventory. Recovery must use tools that remain available; enabling a tool never expands a Vela key's scope.
 
 File listings and reads now default to concise results. Consumers depending on complete metadata should send `response_format="detailed"`. Listing pages default to 50 instead of 200. `read_file` no longer silently previews binary bytes as base64: use original-byte downloads, or explicitly request `encoding="base64"` for small byte inspection. HTTP upload schemas do not expose `local_path`. These are tool-contract changes; no SQLite migration, reauthorization, or Vela data migration is needed. See [tool contracts](tools.md) and the [design evaluation](tool-design.md).
 

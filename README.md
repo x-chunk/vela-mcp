@@ -4,11 +4,11 @@ A Go MCP server for [Vela API v1](https://docs.xchunk.org/vela/docs/api-referenc
 
 Licensed under the [MIT License](LICENSE).
 
-The 31 business tools cover file discovery, contents, metadata, visibility, moves, signed links, trash, directory policies, and binary HTTP transfers. The standard set exposes 22 tools over stdio and 24 over HTTP. Replacement, bulk deletion, root policy changes, and permanent deletion require explicit enablement.
+The 33 business tools cover file discovery, contents, metadata, visibility, moves, symlinks, signed links, trash, directory policies, and binary HTTP transfers. The standard set exposes 23 tools over stdio and 25 over HTTP. Replacement, bulk deletion, bulk linking, root policy changes, and permanent deletion require explicit enablement.
 
 ## HTTP connector quick start
 
-Requires Go 1.27.2+ and Vela v0.2.0 / API v1. Vela must be reachable from the server; users supply their own Vela API keys through the browser authorization page.
+Requires Go 1.27.2+ and Vela v0.8.0 / API v1. Vela must be reachable from the server; users supply their own Vela API keys through the browser authorization page.
 
 ```bash
 make build

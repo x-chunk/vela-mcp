@@ -195,7 +195,8 @@ get_file_metadata returns a revision. update_file_metadata is a JSON merge patch
 omitted fields stay unchanged, null resets a field; expires_at:null removes expiry.
 replace_file is separately enabled and requires expected_revision. Moves and restores
 never overwrite. Signed links grant temporary access to private files and survive
-moves; revoke_share_link cancels one link. trash_file is recoverable until purge_at.
+moves; revoke_share_link cancels one link. create_symlink links a new path to a
+file; it follows moves and overwrites and breaks while the file is in the trash. trash_file is recoverable until purge_at.
 restore_file needs trash_id and original_path from list_trash. Directory policies
 control index and crawler hints, not authorization. The root policy and permanent
 purges are separate tools, disabled by default. read_file auto refuses binary;
