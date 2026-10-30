@@ -6,7 +6,7 @@ require (
 	github.com/joho/godotenv v1.5.1
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 	github.com/pelletier/go-toml/v2 v2.4.3
-	go.xchunk.org/vela v0.2.0
+	go.xchunk.org/vela v0.8.0
 	modernc.org/sqlite v1.60.1
 )
 
