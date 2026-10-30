@@ -12,7 +12,7 @@ The workflows follow Vela's Docker Hub configuration and release policy. GoRelea
 | Lint | Pinned golangci-lint, including the integration harness |
 | Secrets | Redacted scans of all checked-out Git history and the clean source tree with pinned Gitleaks |
 | Packages | GoReleaser configuration validation and a six-platform snapshot release without publication |
-| Integration | Build the scratch image, provision a disposable Vela v0.2.0 container, run native workflows and Docker stdio/HTTP checks |
+| Integration | Build the scratch image, provision a disposable Vela v0.8.0 container, run native workflows and Docker stdio/HTTP checks |
 
 Integration creates fresh `admin`, `ro`, and `rw` keys through `velad key create`. Keys are masked before use and stored in a private file under the runner's temporary directory. The disposable backend, its volume, and the key file are removed in an `always()` cleanup step. No developer `.env`, API keys, persistent state, or registry credentials are needed. The tests exercise the actual browser consent/PKCE flow, per-user authority, tool operations, and verified binary transfers.
 
