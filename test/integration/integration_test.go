@@ -248,14 +248,33 @@ func TestAllBusinessTools(t *testing.T) {
 		t.Fatal("share returned no URL")
 	}
 	call("revoke_share_link", map[string]any{"link_id": link["id"], "path": newpath})
+	symlink := call("create_symlink", map[string]any{"source": newpath, "path": prefix + "views/moved.txt", "metadata": map[string]any{"tags": []string{"view"}}})
+	if obj := symlink["object"].(map[string]any); obj["kind"] != "symlink" || obj["visibility"] != "private" {
+		t.Fatal("create_symlink did not create a private symlink")
+	}
+	views := call("list_directory", map[string]any{"prefix": prefix, "recursive": true, "kind": "symlink", "target": newpath, "tags": []string{"view"}})["objects"].([]any)
+	if len(views) != 1 || views[0].(map[string]any)["target"].(map[string]any)["state"] != "ok" {
+		t.Fatal("symlink filters did not find the new symlink")
+	}
 	call("update_directory_policy", map[string]any{"prefix": prefix + "docs/", "patch": map[string]any{"index": "on", "hidden": true, "noindex": "on", "title": "Документы", "description": "test"}})
 	call("inspect_directory", map[string]any{"prefix": prefix + "docs/"})
 	call("list_directory_policies", map[string]any{"prefix": prefix, "recursive": true})
 	call("move_directory", map[string]any{"from": prefix + "docs/", "to": prefix + "archive/"})
 	newpath = prefix + "archive/moved.txt"
+	mirror := call("link_directory", map[string]any{"source": prefix + "archive/", "path": prefix + "mirror/"})
+	if mirror["created"].(float64) < 1 {
+		t.Fatal("link_directory created no symlinks")
+	}
 	policy := call("inspect_directory", map[string]any{"prefix": prefix + "archive/"})
 	call("reset_directory_policy", map[string]any{"prefix": prefix + "archive/", "expected_revision": policy["rule"].(map[string]any)["revision"]})
 	deleted := call("trash_file", map[string]any{"path": newpath})
+	if deleted["symlinks_affected"].(float64) < 1 {
+		t.Fatal("trash_file did not report broken symlinks")
+	}
+	broken := call("list_directory", map[string]any{"prefix": prefix + "views/", "broken": true})["objects"].([]any)
+	if len(broken) != 1 {
+		t.Fatal("broken symlink filter missed the trashed target")
+	}
 	call("list_trash", map[string]any{"prefix": prefix, "path": newpath})
 	trashID := deleted["trash_ids"].([]any)[0]
 	call("restore_file", map[string]any{"trash_id": trashID, "original_path": newpath, "to_path": prefix + "restored.txt"})
@@ -264,6 +283,8 @@ func TestAllBusinessTools(t *testing.T) {
 	if bulk["deleted"].(float64) != 2 {
 		t.Fatal("bulk trash missed files")
 	}
+	call("trash_directory", map[string]any{"path": prefix + "views/"})
+	call("trash_directory", map[string]any{"path": prefix + "mirror/"})
 	entries := call("list_trash", map[string]any{"prefix": prefix})["entries"].([]any)
 	for _, raw := range entries {
 		e := raw.(map[string]any)
@@ -359,8 +380,8 @@ func TestStdio(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(listed.Tools) != 22 {
-		t.Fatalf("default stdio tool count %d, want 22", len(listed.Tools))
+	if len(listed.Tools) != 23 {
+		t.Fatalf("default stdio tool count %d, want 23", len(listed.Tools))
 	}
 	info := result(t, s, "server_info", map[string]any{})
 	key := info["key"].(map[string]any)

@@ -10,6 +10,11 @@ type moveArgs struct {
 	From string `json:"from"`
 	To   string `json:"to"`
 }
+type symlinkArgs struct {
+	Source   string       `json:"source"`
+	Path     string       `json:"path"`
+	Metadata app.Metadata `json:"metadata,omitempty"`
+}
 type trashListArgs struct {
 	Prefix string   `json:"prefix,omitempty"`
 	Path   string   `json:"path,omitempty"`
@@ -38,6 +43,12 @@ func (r *registrar) organization() {
 	})
 	register(r, "move_directory", "Move all files and directory policies under a prefix in one atomic operation. A destination conflict aborts the whole move. Cannot move the root or move a directory into itself.", object(schema{"from": dirPath(), "to": dirPath()}, "from", "to"), func(ctx context.Context, w *app.Workspace, a moveArgs) (any, error) {
 		return w.Move(ctx, a.From, a.To, true)
+	})
+	register(r, "create_symlink", "Create a symlink: a new path that serves an existing file's current content without copying it. It survives the file's renames, moves and overwrites, and breaks if the file is trashed. Never overwrites. Private by default; other omitted metadata is copied from the file. Effective visibility is the stricter of the symlink's and the file's.", object(schema{"source": filePath(), "path": filePath(), "metadata": symlinkMetadata()}, "source", "path"), func(ctx context.Context, w *app.Workspace, a symlinkArgs) (any, error) {
+		return w.CreateSymlink(ctx, a.Source, a.Path, a.Metadata)
+	})
+	register(r, "link_directory", "Create symlinks for every file under source at the same relative paths under path, in one transaction. A snapshot: later files are not linked. Any occupied destination aborts the whole request. Directory policies are not copied. Disabled by default because it creates many objects.", object(schema{"source": dirPath(), "path": dirPath(), "metadata": symlinkMetadata()}, "source", "path"), func(ctx context.Context, w *app.Workspace, a symlinkArgs) (any, error) {
+		return w.CreateSymlinkTree(ctx, a.Source, a.Path, a.Metadata)
 	})
 	register(r, "trash_file", "Delete one file into recoverable trash. Returns trash_ids for recovery; Vela decides retention. Reuse a known revision as expected_revision to guard concurrent changes.", object(schema{"path": filePath(), "expected_revision": rev()}, "path"), func(ctx context.Context, w *app.Workspace, a pathArgs) (any, error) {
 		return w.Delete(ctx, a.Path, false, false, a.ExpectedRevision)

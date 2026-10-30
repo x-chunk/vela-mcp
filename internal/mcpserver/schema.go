@@ -53,6 +53,14 @@ func metadata() schema {
 		"expires_at":   str("Future RFC3339 time or Vela duration such as 7d. 'none' clears an expiry during replacement."),
 	})
 }
+func symlinkMetadata() schema {
+	s := metadata()
+	props := s["properties"].(schema)
+	delete(props, "content_type")
+	props["visibility"] = enum("Default for a new symlink: private. Anonymous access also requires the target to be non-private.", "public", "unlisted", "private")
+	props["expires_at"] = str("Future RFC3339 time or Vela duration such as 7d. Never copied from the target.")
+	return s
+}
 func metadataPatch() schema {
 	props := metadata()["properties"].(schema)
 	for k, v := range props {

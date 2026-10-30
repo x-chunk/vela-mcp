@@ -23,6 +23,8 @@ func Tools() []Tool {
 		{"set_file_visibility", true, false, true, false, "Set public, unlisted or private access"},
 		{"move_file", true, false, true, false, "Rename or move one file without overwrite"},
 		{"move_directory", true, false, true, false, "Atomically move a subtree and policies without overwrite"},
+		{"create_symlink", true, false, false, false, "Link a new path to an existing file without overwriting"},
+		{"link_directory", false, false, false, false, "Link every file under a directory into another in one transaction"},
 		{"trash_file", true, false, true, false, "Delete one file into recoverable trash"},
 		{"trash_directory", false, false, true, false, "Delete a whole subtree into recoverable trash"},
 		{"list_trash", true, true, false, true, "Find deleted files and restore IDs"},

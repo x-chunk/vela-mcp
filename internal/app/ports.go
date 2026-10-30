@@ -22,6 +22,8 @@ type Gateway interface {
 	Download(context.Context, string) (io.ReadCloser, error)
 	Patch(context.Context, string, api.ObjectPatch, int64) (*api.Object, error)
 	Move(context.Context, api.MoveRequest) (*api.MoveResponse, error)
+	CreateSymlink(context.Context, api.CreateSymlinkRequest) (*api.Object, bool, error)
+	CreateSymlinkTree(context.Context, api.CreateSymlinkRequest) (*api.SymlinkTreeResponse, error)
 	Delete(context.Context, string, DeleteOptions) (*api.DeleteResponse, error)
 	ListTrash(context.Context, TrashOptions) (*api.TrashList, error)
 	Restore(context.Context, string, api.RestoreRequest) (*api.Object, error)

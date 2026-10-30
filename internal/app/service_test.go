@@ -162,3 +162,43 @@ func TestListSymlinkFiltersStayInsideAuthority(t *testing.T) {
 		t.Fatalf("filters not forwarded: %+v", g.opts)
 	}
 }
+
+type symlinkGateway struct {
+	Gateway
+	req api.CreateSymlinkRequest
+}
+
+func (g *symlinkGateway) CreateSymlink(_ context.Context, r api.CreateSymlinkRequest) (*api.Object, bool, error) {
+	g.req = r
+	return &api.Object{Path: r.Path, Kind: api.KindSymlink}, true, nil
+}
+func (g *symlinkGateway) CreateSymlinkTree(_ context.Context, r api.CreateSymlinkRequest) (*api.SymlinkTreeResponse, error) {
+	g.req = r
+	return &api.SymlinkTreeResponse{}, nil
+}
+
+func TestSymlinksArePrivateAndNeverOverwrite(t *testing.T) {
+	g := &symlinkGateway{}
+	w := workspace(g, api.ScopeRW, "team/")
+	if _, err := w.CreateSymlink(context.Background(), "other/a.md", "team/a.md", Metadata{}); err == nil {
+		t.Fatal("source outside the key prefix accepted")
+	}
+	if _, err := w.CreateSymlink(context.Background(), "team/a.md", "team/b.md", Metadata{ContentType: "text/plain"}); err == nil {
+		t.Fatal("content_type accepted for a symlink")
+	}
+	if _, err := w.CreateSymlink(context.Background(), "team/a.md", "team/b.md", Metadata{}); err != nil {
+		t.Fatal(err)
+	}
+	if g.req.Overwrite || g.req.Visibility == nil || *g.req.Visibility != api.Private || g.req.Tags != nil {
+		t.Fatalf("unsafe symlink request: %+v", g.req)
+	}
+	if _, err := w.CreateSymlinkTree(context.Background(), "team/docs/", "team/docs/view/", Metadata{}); err == nil {
+		t.Fatal("linking a directory into itself accepted")
+	}
+	if _, err := w.CreateSymlinkTree(context.Background(), "team/docs/", "team/view/", Metadata{Tags: []string{"View"}}); err != nil {
+		t.Fatal(err)
+	}
+	if g.req.Source != "team/docs/" || g.req.Path != "team/view/" || g.req.Tags == nil || (*g.req.Tags)[0] != "view" {
+		t.Fatalf("tree request not normalized: %+v", g.req)
+	}
+}

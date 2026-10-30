@@ -77,6 +77,13 @@ func (g *gateway) Patch(ctx context.Context, p string, v api.ObjectPatch, rev in
 func (g *gateway) Move(ctx context.Context, v api.MoveRequest) (*api.MoveResponse, error) {
 	return result(g.c.Move(ctx, v))
 }
+func (g *gateway) CreateSymlink(ctx context.Context, v api.CreateSymlinkRequest) (*api.Object, bool, error) {
+	obj, created, err := g.c.CreateSymlink(ctx, v)
+	return obj, created, classify(err)
+}
+func (g *gateway) CreateSymlinkTree(ctx context.Context, v api.CreateSymlinkRequest) (*api.SymlinkTreeResponse, error) {
+	return result(g.c.CreateSymlinkTree(ctx, v))
+}
 func (g *gateway) Delete(ctx context.Context, p string, o app.DeleteOptions) (*api.DeleteResponse, error) {
 	return result(g.c.Delete(ctx, p, client.DeleteOptions{Recursive: o.Recursive, Purge: o.Purge, IfRevision: o.IfRevision}))
 }
