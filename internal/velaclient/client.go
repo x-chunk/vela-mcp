@@ -58,7 +58,7 @@ var _ app.Gateway = (*gateway)(nil)
 
 func (g *gateway) Info(ctx context.Context) (*api.Info, error) { return result(g.c.CheckServer(ctx)) }
 func (g *gateway) List(ctx context.Context, o app.ListOptions) (*api.Listing, error) {
-	return result(g.c.List(ctx, client.ListOptions{Prefix: o.Prefix, Recursive: o.Recursive, Visibility: o.Visibility, Limit: o.Limit, Cursor: o.Cursor}))
+	return result(g.c.List(ctx, client.ListOptions{Prefix: o.Prefix, Recursive: o.Recursive, Visibility: o.Visibility, Kind: o.Kind, Broken: o.Broken, Target: o.Target, Tags: o.Tags, Limit: o.Limit, Cursor: o.Cursor}))
 }
 func (g *gateway) Stat(ctx context.Context, p string) (*api.Object, error) {
 	return result(g.c.Stat(ctx, p))
@@ -81,7 +81,7 @@ func (g *gateway) Delete(ctx context.Context, p string, o app.DeleteOptions) (*a
 	return result(g.c.Delete(ctx, p, client.DeleteOptions{Recursive: o.Recursive, Purge: o.Purge, IfRevision: o.IfRevision}))
 }
 func (g *gateway) ListTrash(ctx context.Context, o app.TrashOptions) (*api.TrashList, error) {
-	return result(g.c.ListTrash(ctx, client.TrashOptions{Prefix: o.Prefix, Path: o.Path, Limit: o.Limit, Cursor: o.Cursor}))
+	return result(g.c.ListTrash(ctx, client.TrashOptions{Prefix: o.Prefix, Path: o.Path, Tags: o.Tags, Limit: o.Limit, Cursor: o.Cursor}))
 }
 func (g *gateway) Restore(ctx context.Context, id string, v api.RestoreRequest) (*api.Object, error) {
 	return result(g.c.Restore(ctx, id, v))

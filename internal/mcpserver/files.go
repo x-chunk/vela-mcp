@@ -16,6 +16,10 @@ type listArgs struct {
 	Prefix         string           `json:"prefix,omitempty"`
 	Recursive      bool             `json:"recursive,omitempty"`
 	Visibility     []api.Visibility `json:"visibility,omitempty"`
+	Tags           []string         `json:"tags,omitempty"`
+	Kind           api.ObjectKind   `json:"kind,omitempty"`
+	Broken         bool             `json:"broken,omitempty"`
+	Target         string           `json:"target,omitempty"`
 	Limit          int              `json:"limit,omitempty"`
 	Cursor         string           `json:"cursor,omitempty"`
 	ResponseFormat string           `json:"response_format,omitempty"`
@@ -63,16 +67,20 @@ type visibilityArgs struct {
 
 func (r *registrar) files() {
 	register(r, "server_info", "Diagnose server limits or the caller's allowed scope/prefix when needed. Ordinary file operations do not need this preflight. Never returns a bearer secret.", object(schema{}), func(ctx context.Context, w *app.Workspace, _ noArgs) (any, error) { return w.Info(ctx) })
-	visibility := array(enum("Visibility filter.", "public", "unlisted", "private"), "Only these visibility levels; omit for all.")
+	visibility := array(enum("Visibility filter.", "public", "unlisted", "private"), "Only these effective visibility levels; omit for all.")
 	listDescription := "Browse a directory: immediate children by default, recursive files if requested. Returns 50 compact records with paths and revisions; use detailed only for full metadata. Continue next_cursor only if more results are needed."
 	if r.toolEnabled("search_files") {
 		listDescription += " Use search_files to find a file by name or metadata."
 	}
-	register(r, "list_directory", listDescription, pagination(schema{"prefix": dirPath(), "recursive": boolean("Return descendant files instead of immediate children. Default false."), "visibility": visibility, "response_format": responseFormat()}), func(ctx context.Context, w *app.Workspace, a listArgs) (any, error) {
+	register(r, "list_directory", listDescription, pagination(schema{"prefix": dirPath(), "recursive": boolean("Return descendant files instead of immediate children. Default false."), "visibility": visibility, "tags": tagFilter(), "kind": enum("Only regular files or only symlinks; omit for both.", "file", "symlink"), "broken": boolean("Only symlinks whose target is trashed or gone."), "target": str("Only symlinks that refer to the file at this logical path."), "response_format": responseFormat()}), func(ctx context.Context, w *app.Workspace, a listArgs) (any, error) {
 		if a.Limit == 0 {
 			a.Limit = 50
 		}
-		page, err := w.List(ctx, app.ListOptions{Prefix: a.Prefix, Recursive: a.Recursive, Visibility: a.Visibility, Limit: a.Limit, Cursor: a.Cursor})
+		tags, err := parseTagFilter(a.Tags)
+		if err != nil {
+			return nil, err
+		}
+		page, err := w.List(ctx, app.ListOptions{Prefix: a.Prefix, Recursive: a.Recursive, Visibility: a.Visibility, Kind: a.Kind, Broken: a.Broken, Target: a.Target, Tags: tags, Limit: a.Limit, Cursor: a.Cursor})
 		if err != nil {
 			return nil, err
 		}

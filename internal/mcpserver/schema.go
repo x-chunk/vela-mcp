@@ -1,5 +1,10 @@
 package mcpserver
 
+import (
+	"go.xchunk.org/vela-mcp/internal/app"
+	"go.xchunk.org/vela/api"
+)
+
 type schema = map[string]any
 
 func object(properties schema, required ...string) schema {
@@ -72,4 +77,16 @@ func pagination(props schema) schema {
 	props["limit"] = integer("Page size, default 50. Request another page only if needed.", 1, 1000)
 	props["cursor"] = str("Opaque next_cursor from the previous page. Keep the same filters; omit to start again.")
 	return object(props)
+}
+func tagFilter() schema {
+	s := array(str("Tag group: one or more tags separated by commas or spaces, all of which must match."), "Only objects matching at least one group (groups are OR-ed). Omit for all.")
+	s["maxItems"] = api.MaxTagGroups
+	return s
+}
+func parseTagFilter(groups []string) (api.TagFilter, error) {
+	f, err := api.ParseTagFilter(groups)
+	if err != nil {
+		return nil, &app.Invalid{Message: "tags: " + err.Error()}
+	}
+	return f, nil
 }

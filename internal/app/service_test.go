@@ -134,3 +134,31 @@ func TestIdentityResolvedPerInvocation(t *testing.T) {
 		t.Fatal("identity was cached across callers")
 	}
 }
+
+type listGateway struct {
+	Gateway
+	opts ListOptions
+}
+
+func (g *listGateway) List(_ context.Context, o ListOptions) (*api.Listing, error) {
+	g.opts = o
+	return &api.Listing{}, nil
+}
+
+func TestListSymlinkFiltersStayInsideAuthority(t *testing.T) {
+	g := &listGateway{}
+	w := workspace(g, api.ScopeRO, "team/")
+	if _, err := w.List(context.Background(), ListOptions{Prefix: "team/", Kind: "folder"}); err == nil {
+		t.Fatal("unknown kind accepted")
+	}
+	if _, err := w.List(context.Background(), ListOptions{Prefix: "team/", Target: "other/a.md"}); err == nil {
+		t.Fatal("target outside the key prefix accepted")
+	}
+	tags := api.TagFilter{{"draft"}}
+	if _, err := w.List(context.Background(), ListOptions{Prefix: "team/", Kind: api.KindSymlink, Broken: true, Target: "/team/a.md", Tags: tags}); err != nil {
+		t.Fatal(err)
+	}
+	if g.opts.Kind != api.KindSymlink || !g.opts.Broken || g.opts.Target != "team/a.md" || len(g.opts.Tags) != 1 {
+		t.Fatalf("filters not forwarded: %+v", g.opts)
+	}
+}

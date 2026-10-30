@@ -136,6 +136,14 @@ func (w *Workspace) List(ctx context.Context, o ListOptions) (*api.Listing, erro
 			return nil, invalid("visibility must be public, unlisted or private")
 		}
 	}
+	if o.Kind != "" && !o.Kind.Valid() {
+		return nil, invalid("kind must be file or symlink")
+	}
+	if o.Target != "" {
+		if o.Target, err = w.object(o.Target, api.ScopeRO); err != nil {
+			return nil, err
+		}
+	}
 	return w.gateway.List(ctx, o)
 }
 func (w *Workspace) Stat(ctx context.Context, p string) (*api.Object, error) {

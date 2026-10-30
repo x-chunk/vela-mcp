@@ -47,6 +47,10 @@ type ListOptions struct {
 	Prefix     string
 	Recursive  bool
 	Visibility []api.Visibility
+	Kind       api.ObjectKind
+	Broken     bool
+	Target     string
+	Tags       api.TagFilter
 	Limit      int
 	Cursor     string
 }
@@ -69,6 +73,7 @@ type DeleteOptions struct {
 }
 type TrashOptions struct {
 	Prefix, Path string
+	Tags         api.TagFilter
 	Limit        int
 	Cursor       string
 }

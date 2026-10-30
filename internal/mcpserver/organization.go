@@ -11,10 +11,11 @@ type moveArgs struct {
 	To   string `json:"to"`
 }
 type trashListArgs struct {
-	Prefix string `json:"prefix,omitempty"`
-	Path   string `json:"path,omitempty"`
-	Limit  int    `json:"limit,omitempty"`
-	Cursor string `json:"cursor,omitempty"`
+	Prefix string   `json:"prefix,omitempty"`
+	Path   string   `json:"path,omitempty"`
+	Tags   []string `json:"tags,omitempty"`
+	Limit  int      `json:"limit,omitempty"`
+	Cursor string   `json:"cursor,omitempty"`
 }
 type restoreArgs struct {
 	TrashID      string `json:"trash_id"`
@@ -44,11 +45,15 @@ func (r *registrar) organization() {
 	register(r, "trash_directory", "Move an entire subtree into recoverable trash. Disabled by default because this is a bulk deletion. Root deletion is rejected; directory policies remain.", object(schema{"path": dirPath()}, "path"), func(ctx context.Context, w *app.Workspace, a pathArgs) (any, error) {
 		return w.Delete(ctx, a.Path, true, false, 0)
 	})
-	register(r, "list_trash", "Find deleted files to restore or inspect, newest first. Prefer an exact path or narrow prefix; returns original_path, trash ID and purge_at. Requires rw. Continue with next_cursor only if needed.", pagination(schema{"prefix": dirPath(), "path": filePath()}), func(ctx context.Context, w *app.Workspace, a trashListArgs) (any, error) {
+	register(r, "list_trash", "Find deleted files to restore or inspect, newest first. Prefer an exact path or narrow prefix; returns original_path, trash ID and purge_at. Requires rw. Continue with next_cursor only if needed.", pagination(schema{"prefix": dirPath(), "path": filePath(), "tags": tagFilter()}), func(ctx context.Context, w *app.Workspace, a trashListArgs) (any, error) {
 		if a.Limit == 0 {
 			a.Limit = 50
 		}
-		return w.ListTrash(ctx, app.TrashOptions{Prefix: a.Prefix, Path: a.Path, Limit: a.Limit, Cursor: a.Cursor})
+		tags, err := parseTagFilter(a.Tags)
+		if err != nil {
+			return nil, err
+		}
+		return w.ListTrash(ctx, app.TrashOptions{Prefix: a.Prefix, Path: a.Path, Tags: tags, Limit: a.Limit, Cursor: a.Cursor})
 	})
 	register(r, "restore_file", "Restore a deleted file using trash_id and original_path from list_trash. Omit to_path to restore in place. Both paths must be accessible; never overwrites. Object ID is preserved and a past expiry is cleared.", object(schema{"trash_id": id(), "original_path": filePath(), "to_path": filePath()}, "trash_id", "original_path"), func(ctx context.Context, w *app.Workspace, a restoreArgs) (any, error) {
 		return w.Restore(ctx, a.TrashID, a.OriginalPath, a.ToPath)
