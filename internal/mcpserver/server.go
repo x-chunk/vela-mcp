@@ -145,6 +145,8 @@ func failure(err error) *mcp.CallToolResult {
 			detail["recovery"] = "Check the exact path with an enabled search or directory-listing tool. Repeating the same path will not find a missing file."
 		case api.CodeAlreadyExists, api.CodePathConflict:
 			detail["recovery"] = "Choose another destination. Do not overwrite the existing file unless replacement was requested and you have its latest revision."
+		case api.CodeIsSymlink:
+			detail["recovery"] = "The path holds a symlink, which has no content of its own. Write to the target file instead, or trash the symlink first."
 		case api.CodePreconditionFailed:
 			detail["recovery"] = "The file changed. Read its current state and reconsider the edit with the new revision; do not blindly replay the old write."
 		}

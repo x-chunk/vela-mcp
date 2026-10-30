@@ -15,18 +15,36 @@ import (
 
 // Discovery keeps fields useful for choosing a file and safely editing its
 // metadata. Hashes, descriptions, URLs and timestamps are available on demand.
+// Symlinks additionally carry their target and effective visibility, which can
+// be stricter than their own.
 type fileSummary struct {
-	Path        string         `json:"path"`
-	Size        int64          `json:"size"`
-	ContentType string         `json:"content_type"`
-	Visibility  api.Visibility `json:"visibility"`
-	Revision    int64          `json:"revision"`
-	Title       string         `json:"title,omitempty"`
-	Tags        []string       `json:"tags,omitempty"`
+	Path                string         `json:"path"`
+	Kind                api.ObjectKind `json:"kind,omitempty"`
+	Size                int64          `json:"size"`
+	ContentType         string         `json:"content_type"`
+	Visibility          api.Visibility `json:"visibility"`
+	EffectiveVisibility api.Visibility `json:"effective_visibility,omitempty"`
+	Revision            int64          `json:"revision"`
+	Title               string         `json:"title,omitempty"`
+	Tags                []string       `json:"tags,omitempty"`
+	Target              *targetSummary `json:"target,omitempty"`
+}
+
+type targetSummary struct {
+	Path  *string         `json:"path"`
+	State api.TargetState `json:"state"`
 }
 
 func summarizeFile(o api.Object) fileSummary {
-	return fileSummary{o.Path, o.Size, o.ContentType, o.Visibility, o.Revision, o.Title, o.Tags}
+	s := fileSummary{Path: o.Path, Size: o.Size, ContentType: o.ContentType, Visibility: o.Visibility, Revision: o.Revision, Title: o.Title, Tags: o.Tags}
+	if o.Kind == api.KindSymlink {
+		s.Kind = o.Kind
+		s.EffectiveVisibility = o.EffectiveVisibility
+		if o.Target != nil {
+			s.Target = &targetSummary{o.Target.Path, o.Target.State}
+		}
+	}
+	return s
 }
 
 func summarizeFiles(objects []api.Object) []fileSummary {
