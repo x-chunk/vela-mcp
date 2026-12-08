@@ -2,7 +2,7 @@
 
 Based on [Vela API v1](https://docs.xchunk.org/vela/docs/api-reference.html), [visibility](https://docs.xchunk.org/vela/docs/visibility.html), [signed links](https://docs.xchunk.org/vela/docs/signed-links.html), [trash](https://docs.xchunk.org/vela/docs/trash.html), and [directory policies](https://docs.xchunk.org/vela/docs/directories.html). MCP exposes business operations rather than HTTP methods. Text/attachment creation applies metadata in the same conditional upload and explicitly defaults to private. HTTP transfer preparation delegates raw byte exchange to the client's computing environment.
 
-There are 33 configurable tools. The standard stdio set registers 23; HTTP registers 25 with transfers enabled. Only `search_files` was added for discovery; browsing and reading remain separate existing tools. All tools below support both transports except `download_file` (stdio only) and the three HTTP transfer tools. `upload_file` and an enabled `replace_file` accept inline bytes over HTTP, but local paths remain unavailable. Scope in the table is the minimum upstream Vela key authority, not a distinct OAuth scope; HTTP tokens use `vela` and inherit the entered key's actual rights/prefix.
+There are 34 configurable tools. The standard stdio set registers 24; HTTP registers 26 with transfers enabled. Only `search_files` was added for discovery and only `edit_file` for in-place text changes; browsing and reading remain separate existing tools. All tools below support both transports except `download_file` (stdio only) and the three HTTP transfer tools. `upload_file` and an enabled `replace_file` accept inline bytes over HTTP, but local paths remain unavailable. Scope in the table is the minimum upstream Vela key authority, not a distinct OAuth scope; HTTP tokens use `vela` and inherit the entered key's actual rights/prefix.
 
 Inputs use JSON Schema with unknown fields rejected. Results include both `structuredContent` and a JSON text representation in `content`. API failures set `isError=true` and expose `error.code`, `message`, `status`, and, where available, `request_id`, `details`, and recovery guidance. Schema errors are also tool failures handled by the SDK. Unknown/disabled tools produce protocol errors. Use tools actually present in discovery: a disabled transfer or search tool is not an available recovery route.
 
@@ -12,9 +12,10 @@ Inputs use JSON Schema with unknown fields rejected. Results include both `struc
 | `list_directory` | on | ro | `prefix`, `recursive=false`, `visibility[]`, `tags[]`, `kind=file/symlink?`, `broken=false`, `target?`, `limit=50`, `cursor`, `response_format=concise/detailed`; returns `objects`, `dirs`, `next_cursor` |
 | `search_files` | on | ro | `query`, `prefix?`, `visibility[]`, `limit=20`, `cursor`; metadata matches in `files`, `scanned`, `complete`, `next_cursor` |
 | `get_file_metadata` | on | ro | `path`; all metadata and `revision` |
-| `read_file` | on | ro | `path`, `encoding=auto/utf-8/base64`, `max_bytes`, `response_format=concise/detailed`; content, revision and preview status |
+| `read_file` | on | ro | `path`, `encoding=auto/utf-8/base64`, `max_bytes`, `start_line?`, `line_count?`, `response_format=concise/detailed`; content, revision and preview status, or a window of whole lines |
 | `download_file` | on, stdio only | ro | `path`, `local_path`; save a complete verified file in download roots without overwriting |
 | `create_text_file` | on | rw | `path`, `text`, `metadata`; create a new file, including empty text |
+| `edit_file` | on | rw | `path`, `edits[]` (`old_text`, `new_text`, `replace_all?`, 1–64), `expected_revision?`, `response_format`; exact replacements in place (Vela v0.11.0+) |
 | `upload_file` | on | rw | `path`, exactly one of `local_path`/`content_base64`, `metadata`; add a new file; local paths work only in stdio |
 | `replace_file` | **off** | rw | `path`, `expected_revision`, one of `text`/`local_path`/`content_base64`, `metadata`; replace contents |
 | `update_file_metadata` | on | rw | `path`, `patch`, `expected_revision?`; edit/reset selected fields |
@@ -70,7 +71,9 @@ A concise `read_file` result has this shape:
 
 Detailed reads add the full metadata as `object`. Automatic encoding accepts readable text and rejects binary content; use an available download tool for original binary files. Explicit `encoding="base64"` is for small byte inspection, while `encoding="utf-8"` requests text interpretation explicitly. A preview may be shortened further to fit the serialized HTTP budget. UTF-8 characters are not cut in half, and `truncated=true` always means the content is only a prefix. Download the complete original before replacing a truncated file.
 
-Reuse a returned revision for a guarded metadata edit or replacement. A stale revision means the file changed: inspect its current state and reconsider the edit rather than obtaining a new revision and blindly replaying the old write.
+A line window (`start_line`, `line_count`) returns exact whole lines with `end_line`, `next_line` (null at the end) and `total_lines` once the end was read; see [editing.md](editing.md).
+
+Reuse a returned revision for a guarded metadata edit, text edit or replacement. A stale revision means the file changed: inspect its current state and reconsider the edit rather than obtaining a new revision and blindly replaying the old write.
 
 ## HTTP binary workflows
 

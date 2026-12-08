@@ -4,7 +4,7 @@ A Go MCP server for [Vela API v1](https://docs.xchunk.org/vela/docs/api-referenc
 
 Licensed under the [MIT License](LICENSE).
 
-The 33 business tools cover file discovery, contents, metadata, visibility, moves, symlinks, signed links, trash, directory policies, and binary HTTP transfers. The standard set exposes 23 tools over stdio and 25 over HTTP. Replacement, bulk deletion, bulk linking, root policy changes, and permanent deletion require explicit enablement.
+The 34 business tools cover file discovery, contents, text edits, metadata, visibility, moves, symlinks, signed links, trash, directory policies, and binary HTTP transfers. The standard set exposes 24 tools over stdio and 26 over HTTP. Replacement, bulk deletion, bulk linking, root policy changes, and permanent deletion require explicit enablement.
 
 ## HTTP connector quick start
 
@@ -58,6 +58,8 @@ The same image supports stdio with `docker run --rm -i ... vela-mcp:dev -transpo
 New files are create-only and explicitly default to **private**. Creation applies all writable metadata in the same upload: `visibility`, `title`, `description`, `tags`, `content_type`, `disposition`, and `expires_at`. Vela assigns IDs, hashes, sizes, revisions, and bookkeeping timestamps. Directories are implicit prefixes; no empty-directory creation is needed.
 
 Use `read_file` directly for a known text path, `list_directory` to browse, and `search_files` to find a path by a case-insensitive substring in its path, title, description, or tags. Search is metadata-only: it scans at most five REST pages/500 files per call, returning up to 20 matches by default (maximum 100). An empty incomplete search does not prove absence; continue its cursor only if needed. It is not semantic or file-content search.
+
+Change existing text with `edit_file`: exact `old_text`/`new_text` replacements applied by Vela in order, all or nothing, with the revision from `read_file` as `expected_revision`. It keeps the file's ID, links, metadata and content type and returns the lines each edit changed. Read large text files in windows of whole lines with `read_file` `start_line`/`line_count`. `edit_file` needs Vela v0.11.0 or newer; see [docs/editing.md](docs/editing.md).
 
 Listings default to 50 concise records; reads return content, path, revision, size, and preview status. Set `response_format="detailed"` on either tool for complete file metadata. Reuse a revision already returned by listing, reading, or a successful write for guarded edits. Ordinary operations need no metadata or `server_info` preflight. See [tool contracts](docs/tools.md) for result shapes and [design research and measurements](docs/tool-design.md) for the tradeoffs.
 
