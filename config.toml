@@ -47,6 +47,7 @@ get_file_metadata = true
 read_file = true
 download_file = true
 create_text_file = true
+edit_file = true
 upload_file = true
 replace_file = false
 update_file_metadata = true

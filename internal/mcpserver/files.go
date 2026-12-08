@@ -46,6 +46,12 @@ type textArgs struct {
 	Text     string       `json:"text"`
 	Metadata app.Metadata `json:"metadata,omitempty"`
 }
+type editArgs struct {
+	Path             string         `json:"path"`
+	Edits            []api.TextEdit `json:"edits"`
+	ExpectedRevision int64          `json:"expected_revision,omitempty"`
+	ResponseFormat   string         `json:"response_format,omitempty"`
+}
 type uploadArgs struct {
 	Path             string       `json:"path"`
 	LocalPath        string       `json:"local_path,omitempty"`
@@ -115,6 +121,20 @@ func (r *registrar) files() {
 	})
 	register(r, "create_text_file", "Create a NEW file from generated UTF-8 text, applying all metadata in the same upload. Default visibility private. Existing paths produce already_exists; never overwrite.", object(schema{"path": filePath(), "text": str("UTF-8 contents, including an empty string for an empty file."), "metadata": metadata()}, "path", "text"), func(ctx context.Context, w *app.Workspace, a textArgs) (any, error) {
 		return w.Upload(ctx, a.Path, app.Source{Text: &a.Text}, a.Metadata, false, 0)
+	})
+	editItem := object(schema{
+		"old_text":    schema{"type": "string", "minLength": 1, "description": "Exact text to find, copied verbatim from read_file content, including whitespace and line endings. Include enough surrounding lines to make it unique."},
+		"new_text":    str("Replacement text; empty deletes old_text."),
+		"replace_all": boolean("Replace every occurrence instead of requiring exactly one. Default false."),
+	}, "old_text", "new_text")
+	editList := array(editItem, "Replacements applied in order, each to the result of the previous ones; all succeed or nothing is written.")
+	editList["minItems"], editList["maxItems"] = 1, api.MaxTextEdits
+	register(r, "edit_file", "Change an existing UTF-8 text file by exact replacements instead of resending it. Read the relevant lines first (read_file supports start_line/line_count) and copy old_text exactly. Keeps ID, links, metadata and content type. Pass the revision from read_file as expected_revision. Returns the new revision and the lines each edit changed; no reread needed.", object(schema{"path": filePath(), "edits": editList, "expected_revision": rev(), "response_format": responseFormat()}, "path", "edits"), func(ctx context.Context, w *app.Workspace, a editArgs) (any, error) {
+		res, err := w.EditText(ctx, a.Path, a.Edits, a.ExpectedRevision)
+		if err != nil {
+			return nil, err
+		}
+		return editResult(res, a.ResponseFormat), nil
 	})
 	sources := schema{"path": filePath(), "content_base64": str("Small standard padded base64 bytes, without a data URI. Do not manually reconstruct large attachments as base64."), "metadata": metadata()}
 	sourceChoices := []any{schema{"required": []string{"content_base64"}}}

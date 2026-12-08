@@ -149,6 +149,14 @@ func failure(err error) *mcp.CallToolResult {
 			detail["recovery"] = "The path holds a symlink, which has no content of its own. Write to the target file instead, or trash the symlink first."
 		case api.CodePreconditionFailed:
 			detail["recovery"] = "The file changed. Read its current state and reconsider the edit with the new revision; do not blindly replay the old write."
+		case api.CodeEditNotFound:
+			detail["recovery"] = "Nothing was written. Reread the lines around the target with read_file and copy old_text exactly, including whitespace and line endings; details.edit_index names the failing edit."
+		case api.CodeEditAmbiguous:
+			detail["recovery"] = "Nothing was written. Add surrounding lines to old_text to make it unique, or set replace_all to change every occurrence; details.lines lists the matches."
+		case api.CodeNotText:
+			detail["recovery"] = "The file is binary, not UTF-8 text, and cannot be edited as text. Download the original with an enabled download tool."
+		case api.CodePayloadTooLarge:
+			detail["recovery"] = "The content exceeds a Vela limit (details.limit_bytes). For edit_file the limit is Vela's max_create_bytes for the file and its result: download the file and replace it as a whole. For uploads, use a transfer tool or a smaller file."
 		}
 	case errors.As(err, &invalid):
 		detail["code"] = "invalid_request"
@@ -193,6 +201,8 @@ All writable metadata is accepted during creation; ID, size, SHA256 and timestam
 are assigned by Vela. New files default to private. Public/unlisted expose contents.
 get_file_metadata returns a revision. update_file_metadata is a JSON merge patch:
 omitted fields stay unchanged, null resets a field; expires_at:null removes expiry.
+edit_file changes existing text by exact old_text/new_text replacements: read the
+lines first, copy old_text verbatim, pass the read revision as expected_revision.
 replace_file is separately enabled and requires expected_revision. Moves and restores
 never overwrite. Signed links grant temporary access to private files and survive
 moves; revoke_share_link cancels one link. create_symlink links a new path to a

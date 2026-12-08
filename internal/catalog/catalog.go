@@ -17,6 +17,7 @@ func Tools() []Tool {
 		{"read_file", true, true, false, true, "Read bounded text or base64 content"},
 		{"download_file", true, false, false, false, "Save a verified file to an allowed local output directory"},
 		{"create_text_file", true, false, false, false, "Create a new UTF-8 file with all metadata"},
+		{"edit_file", true, false, true, false, "Apply exact text replacements to a UTF-8 file without resending it"},
 		{"upload_file", true, false, false, false, "Add a new local file or base64 attachment with all metadata"},
 		{"replace_file", false, false, true, false, "Replace content only at a required revision"},
 		{"update_file_metadata", true, false, true, false, "Change selected metadata or reset fields"},

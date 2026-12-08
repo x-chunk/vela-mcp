@@ -111,6 +111,24 @@ func binaryContentType(raw string) bool {
 // Both MCP representations count toward the budget. Raw-byte caps alone do not
 // bound escaped JSON (notably HTML); shorten a preview rather than making the
 // client download the same file again with a guessed smaller max_bytes.
+// editReceipt is the concise edit_file result: enough to continue editing
+// (path and revision) and to see what changed, without the full object.
+type editReceipt struct {
+	Path     string               `json:"path"`
+	Revision int64                `json:"revision"`
+	Size     int64                `json:"size"`
+	Changed  bool                 `json:"changed"`
+	Edits    []api.TextEditResult `json:"edits"`
+}
+
+func editResult(res *api.TextEditResponse, format string) any {
+	if format == "detailed" {
+		return res
+	}
+	o := res.Object
+	return editReceipt{Path: o.Path, Revision: o.Revision, Size: o.Size, Changed: res.Changed, Edits: res.Edits}
+}
+
 func (r *registrar) readResult(v *app.ReadResult, format string) (any, error) {
 	out := readPreview{Path: v.Object.Path, Revision: v.Object.Revision, Size: v.Object.Size, Encoding: v.Encoding, Content: v.Content, BytesReturned: v.BytesReturned, Truncated: v.Truncated}
 	if format == "detailed" {

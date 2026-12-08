@@ -202,8 +202,19 @@ func TestAllBusinessTools(t *testing.T) {
 	}
 	expectError(t, s, "set_file_visibility", map[string]any{"path": path, "visibility": "public", "expected_revision": stat["revision"]}, "precondition_failed")
 	visible := call("set_file_visibility", map[string]any{"path": path, "visibility": "unlisted", "expected_revision": patched["revision"]})
-	call("replace_file", map[string]any{"path": path, "text": "replacement", "expected_revision": visible["revision"], "metadata": map[string]any{"title": "Replaced"}})
+	replaced := call("replace_file", map[string]any{"path": path, "text": "replacement", "expected_revision": visible["revision"], "metadata": map[string]any{"title": "Replaced"}})["object"].(map[string]any)
 	expectError(t, s, "replace_file", map[string]any{"path": path, "text": "stale", "expected_revision": visible["revision"]}, "precondition_failed")
+	edit := func(old, repl string) []any { return []any{map[string]any{"old_text": old, "new_text": repl}} }
+	edited := call("edit_file", map[string]any{"path": path, "edits": edit("replacement", "edited\nline 2\n"), "expected_revision": replaced["revision"]})
+	if edited["changed"] != true || edited["revision"] != replaced["revision"].(float64)+1 {
+		t.Fatalf("edit_file result = %v", edited)
+	}
+	if read := call("read_file", map[string]any{"path": path}); read["content"] != "edited\nline 2\n" {
+		t.Fatalf("edited content = %v", read["content"])
+	}
+	expectError(t, s, "edit_file", map[string]any{"path": path, "edits": edit("e", "E")}, "edit_ambiguous")
+	expectError(t, s, "edit_file", map[string]any{"path": path, "edits": edit("missing", "x")}, "edit_not_found")
+	expectError(t, s, "edit_file", map[string]any{"path": path, "edits": edit("line 2", "x"), "expected_revision": replaced["revision"]}, "precondition_failed")
 	source := filepath.Join(dir, "source.bin")
 	binary := []byte{0, 255, 1, 2, 3}
 	os.WriteFile(source, binary, 0600)
@@ -241,7 +252,7 @@ func TestAllBusinessTools(t *testing.T) {
 		}
 		body, _ := io.ReadAll(response.Body)
 		response.Body.Close()
-		if response.StatusCode != 200 || string(body) != "replacement" {
+		if response.StatusCode != 200 || string(body) != "edited\nline 2\n" {
 			t.Fatal("signed link did not survive move")
 		}
 	} else {
@@ -380,8 +391,8 @@ func TestStdio(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(listed.Tools) != 23 {
-		t.Fatalf("default stdio tool count %d, want 23", len(listed.Tools))
+	if len(listed.Tools) != 24 {
+		t.Fatalf("default stdio tool count %d, want 24", len(listed.Tools))
 	}
 	info := result(t, s, "server_info", map[string]any{})
 	key := info["key"].(map[string]any)

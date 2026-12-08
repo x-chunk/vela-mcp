@@ -20,6 +20,7 @@ type Gateway interface {
 	Stat(context.Context, string) (*api.Object, error)
 	Upload(context.Context, string, io.Reader, UploadOptions) (*api.Object, bool, error)
 	Download(context.Context, string) (io.ReadCloser, error)
+	EditText(context.Context, string, api.TextEditRequest, int64) (*api.TextEditResponse, error)
 	Patch(context.Context, string, api.ObjectPatch, int64) (*api.Object, error)
 	Move(context.Context, api.MoveRequest) (*api.MoveResponse, error)
 	CreateSymlink(context.Context, api.CreateSymlinkRequest) (*api.Object, bool, error)

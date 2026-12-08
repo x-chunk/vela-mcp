@@ -71,6 +71,9 @@ func (g *gateway) Download(ctx context.Context, p string) (io.ReadCloser, error)
 	r, _, err := g.c.Download(ctx, p)
 	return r, classify(err)
 }
+func (g *gateway) EditText(ctx context.Context, p string, req api.TextEditRequest, rev int64) (*api.TextEditResponse, error) {
+	return result(g.c.EditText(ctx, p, req, rev))
+}
 func (g *gateway) Patch(ctx context.Context, p string, v api.ObjectPatch, rev int64) (*api.Object, error) {
 	return result(g.c.Patch(ctx, p, v, rev))
 }
