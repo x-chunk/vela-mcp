@@ -212,6 +212,9 @@ func TestAllBusinessTools(t *testing.T) {
 	if read := call("read_file", map[string]any{"path": path}); read["content"] != "edited\nline 2\n" {
 		t.Fatalf("edited content = %v", read["content"])
 	}
+	if window := call("read_file", map[string]any{"path": path, "start_line": 2, "line_count": 1}); window["content"] != "line 2\n" || window["total_lines"] != float64(2) {
+		t.Fatalf("line window = %v", window)
+	}
 	expectError(t, s, "edit_file", map[string]any{"path": path, "edits": edit("e", "E")}, "edit_ambiguous")
 	expectError(t, s, "edit_file", map[string]any{"path": path, "edits": edit("missing", "x")}, "edit_not_found")
 	expectError(t, s, "edit_file", map[string]any{"path": path, "edits": edit("line 2", "x"), "expected_revision": replaced["revision"]}, "precondition_failed")

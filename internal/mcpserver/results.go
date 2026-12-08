@@ -88,6 +88,60 @@ type readPreview struct {
 	Object        *api.Object `json:"object,omitempty"`
 }
 
+// linePreview is a read_file line window. NextLine is always present (null
+// at the end of the file); TotalLines only once the end was read.
+type linePreview struct {
+	Path          string      `json:"path"`
+	Revision      int64       `json:"revision"`
+	Size          int64       `json:"size"`
+	Encoding      string      `json:"encoding"`
+	Content       string      `json:"content"`
+	StartLine     int         `json:"start_line"`
+	EndLine       int         `json:"end_line"`
+	NextLine      *int        `json:"next_line"`
+	TotalLines    *int        `json:"total_lines,omitempty"`
+	BytesReturned int         `json:"bytes_returned"`
+	Truncated     bool        `json:"truncated"`
+	Object        *api.Object `json:"object,omitempty"`
+}
+
+// linesResult returns a line window, dropping whole lines from its end
+// until it fits the serialized result budget, so that every returned line
+// is complete and can be copied verbatim.
+func (r *registrar) linesResult(v *app.LineReadResult, format string) (any, error) {
+	out := linePreview{Path: v.Object.Path, Revision: v.Object.Revision, Size: v.Object.Size, Encoding: "utf-8", Content: v.Content,
+		StartLine: v.StartLine, EndLine: v.EndLine, NextLine: v.NextLine, TotalLines: v.TotalLines, BytesReturned: v.BytesReturned, Truncated: v.Truncated}
+	if format == "detailed" {
+		out.Object = v.Object
+	}
+	if r.maxOutputBytes <= 0 || r.fits(out) {
+		return out, nil
+	}
+	keep := func(n int) {
+		out.Content = v.Content[:v.LineEnds[n-1]]
+		out.EndLine = v.StartLine + n - 1
+		next := out.EndLine + 1
+		out.NextLine, out.TotalLines = &next, nil
+		out.BytesReturned = len(out.Content)
+		out.Truncated = true
+	}
+	low, high := 0, len(v.LineEnds)-1
+	for low < high {
+		mid := low + (high-low+1)/2
+		keep(mid)
+		if r.fits(out) {
+			low = mid
+		} else {
+			high = mid - 1
+		}
+	}
+	if low == 0 {
+		return nil, &app.Invalid{Message: "a single line exceeds http.max_tool_result_bytes; request a smaller max_bytes or download the original file"}
+	}
+	keep(low)
+	return out, nil
+}
+
 func binaryContentType(raw string) bool {
 	t, _, err := mime.ParseMediaType(raw)
 	if err != nil {

@@ -35,6 +35,8 @@ type readArgs struct {
 	Path           string `json:"path"`
 	Encoding       string `json:"encoding,omitempty"`
 	MaxBytes       int64  `json:"max_bytes,omitempty"`
+	StartLine      int    `json:"start_line,omitempty"`
+	LineCount      int    `json:"line_count,omitempty"`
 	ResponseFormat string `json:"response_format,omitempty"`
 }
 type downloadArgs struct {
@@ -100,7 +102,20 @@ func (r *registrar) files() {
 		return searchResult(page), nil
 	})
 	register(r, "get_file_metadata", "Inspect one file's complete metadata, SHA256, visibility and revision without downloading its content.", object(schema{"path": filePath()}, "path"), func(ctx context.Context, w *app.Workspace, a pathArgs) (any, error) { return w.Stat(ctx, a.Path) })
-	register(r, "read_file", "Read a known file's text directly; no metadata preflight needed. Default returns content, revision and preview status without the full metadata object. Auto refuses binary previews; download original bytes instead. Explicit base64 is for small byte inspection. A truncated result is only a prefix: download the whole file before replacing it.", object(schema{"path": filePath(), "encoding": enum("Default auto: readable text only. utf-8 forces text interpretation; base64 explicitly requests binary bytes.", "auto", "utf-8", "base64"), "max_bytes": integer("Maximum raw preview bytes, capped by files.max_read_bytes and the serialized response budget. May return fewer bytes with truncated=true.", 1, 0), "response_format": responseFormat()}, "path"), func(ctx context.Context, w *app.Workspace, a readArgs) (any, error) {
+	register(r, "read_file", "Read a known file's text directly; no metadata preflight needed. Default returns content, revision and preview status without the full metadata object. Auto refuses binary previews; download original bytes instead. Explicit base64 is for small byte inspection. A truncated result is only a prefix: download the whole file before replacing it. For large text files, read a window of whole lines with start_line/line_count and continue at next_line; the content is exact, so copy old_text for edit_file from it.", object(schema{"path": filePath(), "encoding": enum("Default auto: readable text only. utf-8 forces text interpretation; base64 explicitly requests binary bytes (not with line windows).", "auto", "utf-8", "base64"), "max_bytes": integer("Maximum raw preview bytes, capped by files.max_read_bytes and the serialized response budget. May return fewer bytes with truncated=true.", 1, 0), "start_line": integer("Read whole lines starting at this 1-based line instead of a byte prefix. Returns end_line, next_line (null at the end) and total_lines once the end is reached.", 1, 0), "line_count": integer("Lines to read from start_line; omit for as many whole lines as fit max_bytes.", 1, app.MaxLineCount), "response_format": responseFormat()}, "path"), func(ctx context.Context, w *app.Workspace, a readArgs) (any, error) {
+		if a.StartLine != 0 || a.LineCount != 0 {
+			if a.Encoding == "base64" {
+				return nil, &app.Invalid{Message: "line windows are text only; omit encoding or use utf-8"}
+			}
+			if a.StartLine == 0 {
+				a.StartLine = 1
+			}
+			v, err := w.ReadLines(ctx, a.Path, a.StartLine, a.LineCount, a.MaxBytes)
+			if err != nil {
+				return nil, err
+			}
+			return r.linesResult(v, a.ResponseFormat)
+		}
 		v, err := w.Read(ctx, a.Path, a.Encoding, a.MaxBytes)
 		if err != nil {
 			return nil, err
