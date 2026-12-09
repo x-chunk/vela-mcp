@@ -135,7 +135,7 @@ jobs:
             --publish 127.0.0.1:18080:8080 \
             --env VELA_PUBLIC_URL="$VELA_MCP_TEST_URL" \
             --read-only --cap-drop=ALL --security-opt=no-new-privileges \
-            xchunk/vela:0.8.0
+            xchunk/vela:0.11.0
           ready=false
           for attempt in {1..60}; do
             if docker exec "$VELA_TEST_CONTAINER" velad healthcheck >/dev/null 2>&1; then
